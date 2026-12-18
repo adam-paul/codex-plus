@@ -19,6 +19,9 @@
 //! paste only while the same thread, draft, and cursor remain eligible. Intervening input or focus
 //! loss cancels the pending paste; a late clipboard result cannot overwrite newer input.
 //! Pending WSL image pastes track disjoint edits, preserve selection and guard submission.
+//! Local dictation uses a temporary textarea for measurement and rendering at the insertion point.
+//! The app consumes Enter to finish recording. Only final speech becomes an ordinary draft edit.
+//! Cancelling or losing the recording owner reveals the original selection and draft.
 //! The live voice strip renders after effort ignition, followed by the Astra sparkle when eligible.
 //! Owned transcripts keep persistent status below the composer and hints on a separate final row.
 //! Shortcut help opens a grouped action list above the composer and can switch to a keyboard.
@@ -437,6 +440,7 @@ mod agents_navigation;
 mod attachment_state;
 mod completion_target;
 pub(super) mod composer_layout;
+mod dictation_preview;
 mod draft_state;
 mod footer_state;
 mod history_search;
@@ -690,6 +694,7 @@ pub(crate) struct ChatComposer {
     effort_animation_style: Option<IgnitionStyle>,
     effort_ignition: Option<EffortIgnition>,
     voice_strip: Option<VoiceStrip>,
+    dictation: Option<Box<dictation_preview::DictationPreview>>,
     effort_status_line_transition: Option<EffortStatusLineTransition>,
     effort_observed: bool,
     luna_reserve_active: bool,
@@ -859,6 +864,7 @@ impl ChatComposer {
             effort_animation_style: None,
             effort_ignition: None,
             voice_strip: None,
+            dictation: None,
             effort_status_line_transition: None,
             effort_observed: false,
             luna_reserve_active: false,
@@ -4927,6 +4933,11 @@ impl ChatComposer {
                 &prompt,
                 textarea_rect.width,
             );
+        }
+
+        if let Some(preview) = self.live_dictation() {
+            preview.render(composer_rect, textarea_rect, buf, mask_char);
+            return;
         }
 
         let mut state = self.draft.textarea_state.borrow_mut();

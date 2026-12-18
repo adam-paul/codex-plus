@@ -1,0 +1,42 @@
+#!/bin/bash
+# Build just the CLI. Keep the lockfile and workspace manifest unchanged.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+pkg="${CARGO_TARGET_DIR:-$PWD/target}/local-tools"
+mkdir -p "$pkg"
+export C_INCLUDE_PATH="$pkg/usr/include${C_INCLUDE_PATH:+:$C_INCLUDE_PATH}"
+export LIBRARY_PATH="$pkg/usr/lib/x86_64-linux-gnu${LIBRARY_PATH:+:$LIBRARY_PATH}"
+export PKG_CONFIG_PATH="$pkg/usr/lib/x86_64-linux-gnu/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+export PATH="$pkg/bin:$PATH" CARGO_PROFILE_DEV_DEBUG=0 CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-24}"
+if [[ ! -f "$pkg/usr/include/sys/capability.h" ]]; then
+    (cd "$pkg"; apt-get download libcap-dev libasound2-dev; for file in *.deb; do dpkg-deb -x "$file" .; done)
+fi
+for name in cap asound; do
+    ln -sfn "/usr/lib/x86_64-linux-gnu/lib$name.so.2" "$pkg/usr/lib/x86_64-linux-gnu/lib$name.so"
+done
+# Cargo resolves the unrelated code-mode-host workspace member. Its V8 git
+# submodules contain Chromium history, unnecessary for building the CLI.
+rev=$(sed -n 's/^v8 = { git = "https:\/\/github.com\/openai-oss-forks\/rusty_v8.git", rev = "\([a-f0-9]*\)" }/\1/p' Cargo.toml)
+[[ "$rev" =~ ^[0-9a-f]{40}$ ]] || { echo "Check the upstream V8 source pin" >&2; exit 1; }
+vendor="$pkg/v8-archives/$rev/v8"
+mkdir -p "$vendor"
+if [[ ! -f "$vendor/.cargo-checksum.json" ]]; then
+    src=$(find "${CARGO_HOME:-$HOME/.cargo}"/git/checkouts -path "*/rusty_v8-*/${rev:0:7}" -type d -print -quit 2>/dev/null || true)
+    if [[ -z "$src" ]]; then
+        src="$pkg/v8-src-$rev"
+        git init "$src"
+        git -C "$src" fetch --depth=1 https://github.com/openai-oss-forks/rusty_v8.git "$rev"
+    fi
+    git -C "$src" archive "$rev" | tar -xf - -C "$vendor"
+    printf '{"files":{},"package":null}\n' > "$vendor/.cargo-checksum.json"
+fi
+cat > "$pkg/cli.toml" <<EOF
+[source.v8]
+git = "https://github.com/openai-oss-forks/rusty_v8.git"
+rev = "$rev"
+replace-with = "local-cli"
+[source.local-cli]
+directory = "$pkg/v8-archives/$rev"
+EOF
+if [[ $# == 0 ]]; then set -- build --locked --bin codex; fi
+exec cargo --config "$pkg/cli.toml" "$@"

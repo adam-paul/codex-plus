@@ -122,7 +122,8 @@ impl ChatComposer {
         let voice_rows = self
             .voice_strip
             .as_ref()
-            .map_or(0, |strip| strip.desired_height(area.width) + 1);
+            .map_or(0, |strip| strip.desired_height(area.width) + 1)
+            + u16::from(self.live_dictation().is_some());
         let shortcuts_above = self.shortcuts_above_composer(options);
         let (mut composer_rect, popup_rect, mut footer_rect) = if shortcuts_above {
             let [shortcuts, composer, footer] = Layout::vertical([
@@ -204,6 +205,9 @@ impl ChatComposer {
         area: Rect,
         options: ComposerRenderOptions<'_>,
     ) -> Option<(u16, u16)> {
+        if self.live_dictation().is_some() {
+            return None;
+        }
         let layout = self.layout_with_options(area, options);
         if let Some(footer) = options.footer.filter(|footer| footer.is_interactive) {
             let area = inset_footer_hint_area(layout.footer);
@@ -273,7 +277,7 @@ impl ChatComposer {
             .unwrap_or(u16::MAX);
         let remote_images_separator = u16::from(remote_images_height > 0);
         let input_height = [
-            self.draft.textarea.desired_height(inner_width),
+            self.draft_or_preview_height(inner_width),
             remote_images_height,
             remote_images_separator,
             2,

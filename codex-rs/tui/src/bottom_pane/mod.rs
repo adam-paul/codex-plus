@@ -1257,6 +1257,10 @@ impl BottomPane {
         }
     }
 
+    pub(crate) fn dictation_composer(&mut self) -> &mut ChatComposer {
+        &mut self.composer
+    }
+
     pub(crate) fn insert_str(&mut self, text: &str) {
         self.composer.insert_str(text);
         self.request_redraw();

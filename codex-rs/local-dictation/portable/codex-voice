@@ -1,0 +1,24 @@
+#!/bin/bash
+# codex-voice github release launcher
+set -euo pipefail
+root="$HOME/.local/share/codex-voice"
+releases=https://github.com/adam-paul/codex-voice/releases
+if [[ ${1:-} != update ]]; then
+    exec "$root/current/bin/codex" "$@"
+fi
+case "${2:-}" in
+    --check)
+        printf 'Installed %s\n' "$(cat "$root/current/VERSION")"
+        curl -fsSL --proto '=https' -o /dev/null -w 'Latest %{url_effective}\n' "$releases/latest"
+        ;;
+    "")
+        file=$(mktemp)
+        trap 'rm -f -- "$file"' EXIT
+        curl -fsSL --proto '=https' "$releases/latest/download/install.sh" -o "$file"
+        bash "$file"
+        ;;
+    *)
+        echo "Usage: codex-voice update [--check]" >&2
+        exit 2
+        ;;
+esac

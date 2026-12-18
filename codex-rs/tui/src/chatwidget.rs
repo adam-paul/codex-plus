@@ -1952,6 +1952,10 @@ impl ChatWidget {
             .composer_should_handle_vim_insert_escape(key_event)
     }
 
+    pub(crate) fn dictation_pane(&mut self) -> &mut BottomPane {
+        &mut self.bottom_pane
+    }
+
     pub(crate) fn insert_str(&mut self, text: &str) {
         self.bottom_pane.insert_str(text);
     }

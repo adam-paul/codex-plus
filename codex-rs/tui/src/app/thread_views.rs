@@ -206,6 +206,7 @@ impl ViewAddress {
 }
 
 pub(crate) struct ThreadViews {
+    pub(super) local_extensions: super::local_extensions::LocalExtensions,
     selected: ViewAddress,
     views: HashMap<ViewAddress, Box<ThreadView>>,
     /// The link opener holds the target alive for the duration of navigation.
@@ -216,6 +217,7 @@ impl ThreadViews {
     pub(super) fn new(backend_id: BackendId, chat_widget: ChatWidget) -> Self {
         let selected = ViewAddress::Pending(backend_id);
         Self {
+            local_extensions: Default::default(),
             selected,
             views: HashMap::from([(selected, Box::new(ThreadView::new(chat_widget)))]),
             linked_child: Weak::new(),

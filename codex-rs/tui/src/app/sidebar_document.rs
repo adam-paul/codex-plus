@@ -810,6 +810,13 @@ impl App {
         location: Option<SourceLocation>,
         focus: bool,
     ) -> Result<()> {
+        #[cfg(target_os = "linux")]
+        if self
+            .open_local_document(server, &path, location.as_ref(), focus)
+            .await
+        {
+            return Ok(());
+        }
         if let Some(id) = self.open_document_tab(
             server,
             source,

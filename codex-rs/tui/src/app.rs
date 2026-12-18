@@ -252,6 +252,7 @@ mod history_ui;
 mod input;
 mod link_hover;
 mod loaded_threads;
+mod local_extensions;
 mod managed_worktree_creation;
 mod misalignment_policy;
 mod model_defaults;
@@ -897,6 +898,9 @@ impl App {
             if self.chat_widget.consume_view_transition_key_event(*key) {
                 return Ok(AppRunControl::Continue);
             }
+        }
+        if self.handle_dictation(tui, &event) {
+            return Ok(AppRunControl::Continue);
         }
         if matches!(event, TuiEvent::Draw) && tui::mouse_capture_disabled() {
             self.sidebar_press = None;

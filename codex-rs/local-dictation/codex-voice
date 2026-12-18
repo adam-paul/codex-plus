@@ -1,0 +1,31 @@
+#!/bin/sh
+# Local dictation CLI
+root="$HOME/.local/share/codex-voice"
+updater="$HOME/projects/codex-voice/codex-rs/local-dictation/update"
+if [ "${1-}" = update ]; then
+    shift
+    exec "$updater" "$@"
+fi
+
+# Never consume piped input or interrupt a utility command. Check arguments
+# here so the updater never receives prompt text, resume IDs or CLI secrets.
+interactive_launch() {
+    [ -t 0 ] && [ -t 1 ] && [ -t 2 ] && [ -x "$updater" ] || return 1
+    for arg do
+        case "$arg" in
+            -h|--help|-v|-V|--version|--json|--print) return 1 ;;
+            exec|e|review|login|logout|mcp|plugin|app-server|remote-control|completion|update|doctor) return 1 ;;
+            sandbox|debug|queue|archive|delete|migrate-rollouts|migrate-nfs-db|unarchive|exec-server|features|help) return 1 ;;
+        esac
+    done
+}
+
+if interactive_launch "$@"; then
+    "$updater" --launch
+    case $? in
+        130) exit 130 ;;
+        0) ;;
+        *) echo 'Continuing with the installed voice build.' >&2 ;;
+    esac
+fi
+exec "$root/current/bin/codex" "$@"
