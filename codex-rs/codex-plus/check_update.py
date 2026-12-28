@@ -77,11 +77,11 @@ with tempfile.TemporaryDirectory() as temp:
     tag("0.9.9")
     tag("1.0.0")
     git(home, "clone", "-q", "--branch", "rust-v1.0.0", stock.as_uri(), "fork")
-    git(fork, "switch", "-qc", "local-dictation")
+    git(fork, "switch", "-qc", "codex-plus")
     (fork / DRAFT).write_text("dictation\noriginal\n")
     (fork / SIDEBAR).write_text(LINKS + "mod diff;\n")
     (fork / "codex-rs/reader").write_text("desktop links\nline 2\nline 3\nend\n")
-    script = fork / "codex-rs/local-dictation/update"
+    script = fork / "codex-rs/codex-plus/update"
     script.parent.mkdir()
     shutil.copy2(Path(__file__).with_name("update"), script)
     updater = runpy.run_path(str(script))["main"].__globals__

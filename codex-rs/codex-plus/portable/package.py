@@ -11,7 +11,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-ARCHIVE = "codex-voice-linux-x86_64.tar.gz"
+ARCHIVE = "codex-plus-linux-x86_64.tar.gz"
 
 
 def digest(path, kind="sha256"):
@@ -21,14 +21,14 @@ def digest(path, kind="sha256"):
 
 def package(bundle, stock, out, version, tag):
     out.mkdir()
-    for name in ("codex-voice", "requirements.txt"):
+    for name in ("codex-plus", "requirements.txt"):
         shutil.copy2(HERE / name, bundle / name)
     for name in ("LICENSE", "NOTICE"):
         shutil.copy2(ROOT / name, bundle / name)
     (bundle / "VERSION").write_text(tag + "\n")
     archive = out / ARCHIVE
     subprocess.run(["tar", "-czf", archive, "-C", bundle, "bin/codex", "bin/codex-exec-server",
-                    "codex-package.json", "LICENSE", "NOTICE", "VERSION", "codex-voice",
+                    "codex-package.json", "LICENSE", "NOTICE", "VERSION", "codex-plus",
                     "requirements.txt"], check=True)
     installer = (HERE / "install.sh").read_text()
     for key, value in dict(version=version, tag=tag, archive_sha=digest(archive).hexdigest(),
@@ -50,8 +50,8 @@ def main():
     version = api["workspace"](ROOT)
     api["version"](version)
     tag = os.environ["TAG"]
-    if not re.fullmatch(rf"voice-v{re.escape(version)}-[0-9]+", tag):
-        raise ValueError("Unexpected Voice tag")
+    if not re.fullmatch(rf"codex-plus-v{re.escape(version)}-[0-9]+", tag):
+        raise ValueError("Unexpected Codex Plus tag")
     api["DEST"].mkdir(parents=True, exist_ok=True)
     run = api["run"]
     with tempfile.TemporaryDirectory() as directory:
@@ -71,7 +71,7 @@ def main():
         bundle = temp / "bundle"
         bundle.mkdir()
         api["build"](ROOT, pkg, version, bundle, build_exec_server=True)
-        package(bundle, stock, ROOT / "dist-voice", version, tag)
+        package(bundle, stock, ROOT / "dist-codex-plus", version, tag)
 
 
 if __name__ == "__main__":

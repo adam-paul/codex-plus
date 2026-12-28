@@ -8,8 +8,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-REPO = "adam-paul/codex-voice"
-BASE = "local-dictation"
+REPO = "adam-paul/codex-plus"
 env = os.environ.copy()
 updater = runpy.run_path(str(HERE.parent / "update"))
 os.environ.update(env)
@@ -19,15 +18,16 @@ run = updater["run"]
 
 
 def plan(current, latest, published, rebuild):
-    match = re.fullmatch(r"voice-v([0-9]+\.[0-9]+\.[0-9]+)-([0-9]+)", published)
+    legacy = published.startswith("voice-v")
+    match = re.fullmatch(r"(?:codex-plus|voice)-v([0-9]+\.[0-9]+\.[0-9]+)-([0-9]+)", published)
     if not match:
         raise ValueError(f"Unexpected published tag {published}")
     if version(current) > version(latest) or version(match[1]) > version(latest):
         raise ValueError("Refusing to downgrade to " + latest)
-    if latest == match[1] and not rebuild:
+    if latest == match[1] and not rebuild and not legacy:
         return None
-    revision = int(match[2]) + 1 if latest == match[1] else 1
-    return f"voice-v{latest}-{revision}"
+    revision = int(match[2]) + 1 if latest == match[1] and not legacy else 1
+    return f"codex-plus-v{latest}-{revision}"
 
 
 def replay(tree, old, new):
@@ -48,7 +48,7 @@ def replay(tree, old, new):
         if path.suffix in (".yml", ".yaml"):
             run("git", "mv", path, archive / path.name, cwd=tree)
     run("git", "restore", "--source", git("rev-parse", "HEAD"), "--staged", "--worktree",
-        ".github/workflows/voice.yml", cwd=tree)
+        ".github/workflows/codex-plus.yml", cwd=tree)
     conflicts = updater["apply_patch"](tree, patch)
     updater["normalize_lock"](tree, new)
     if conflicts:
@@ -81,7 +81,7 @@ def main():
     if current == latest:
         output("sha", head)
         return
-    branch = f"voice-sync/{tag}"
+    branch = f"codex-plus-sync/{tag}"
     existing = git("ls-remote", "--heads", "origin", f"refs/heads/{branch}")
     if existing and os.environ["GITHUB_EVENT_NAME"] == "schedule":
         print(f"Pending integration in {branch}. Resolve the PR or rerun manually.")
@@ -103,7 +103,7 @@ def main():
     else:
         upstream = git("rev-parse", f"rust-v{latest}^{{commit}}")
         sha = git("commit-tree", candidate, "-p", head, "-m",
-                  f"Apply Codex Voice to rust-v{latest}\n\nUpstream: {upstream}")
+                  f"Apply Codex Plus to rust-v{latest}\n\nUpstream: {upstream}")
         run("git", "push", "origin", f"{sha}:refs/heads/{branch}")
     output("branch", branch)
     output("sha", sha)

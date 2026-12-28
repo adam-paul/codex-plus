@@ -20,7 +20,7 @@ def write(path, data):
 
 
 def launch(*args, choice=None):
-    with pexpect.spawn(str(HERE / "codex-voice"), list(args), env=env, cwd=str(home),
+    with pexpect.spawn(str(HERE / "codex-plus"), list(args), env=env, cwd=str(home),
                        encoding="utf-8", timeout=5) as term:
         if choice is not None:
             term.expect_exact("Choose [1/2/3, Enter to skip]")
@@ -40,9 +40,9 @@ def launch(*args, choice=None):
 with tempfile.TemporaryDirectory() as temp:
     home = Path(temp)
     env = dict(HOME=temp, PATH="/usr/bin:/bin", TERM="xterm")
-    dest = home / ".local/share/codex-voice"
-    rs = home / "projects/codex-voice/codex-rs"
-    helper = rs / "local-dictation"
+    dest = home / ".local/share/codex-plus"
+    rs = home / "projects/codex-plus/codex-rs"
+    helper = rs / "codex-plus"
     write(rs / "Cargo.toml", '[workspace.package]\nversion = "1.9.0"')
     write(helper / "update", """#!/usr/bin/python3
 import runpy, time
@@ -83,7 +83,7 @@ print("CLIENT " + json.dumps(["{v}", *sys.argv[1:]]))
     (server / "current").symlink_to(pkg)
     for args in (["--version"], ["resume", "--help"], ["exec", "hi"], ["-m", "model", "review"]):
         assert launch(*args) == ["1.9.0", *args]
-    subprocess.run([HERE / "codex-voice"], env=env, cwd=home, input=b"1\n", check=True,
+    subprocess.run([HERE / "codex-plus"], env=env, cwd=home, input=b"1\n", check=True,
                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     assert not (dest / "checked").exists()
     assert launch("resume", "--all", choice="3") == ["1.9.0", "resume", "--all"]
@@ -113,5 +113,5 @@ print("CLIENT " + json.dumps(["{v}", *sys.argv[1:]]))
             break
         time.sleep(.02)
     assert launch() == ["1.10.0"]
-    assert "Building Codex 1.10.0" in (dest / "update.log").read_text()
+    assert "Building Codex Plus 1.10.0" in (dest / "update.log").read_text()
     print("PASS: quiet launch, skip, foreground and background merge, failure recovery, locking, argument forwarding")

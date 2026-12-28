@@ -26,7 +26,7 @@ use tokio::process::Command;
 use tokio::sync::mpsc;
 
 const LIMIT: Duration = Duration::from_secs(15 * 60);
-const LISTENER: &str = include_str!("../../../../local-dictation/listen.py");
+const LISTENER: &str = include_str!("../../../../codex-plus/listen.py");
 
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "lowercase")]

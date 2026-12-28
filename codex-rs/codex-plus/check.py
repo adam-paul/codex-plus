@@ -19,8 +19,8 @@ def script(path, text):
 with tempfile.TemporaryDirectory() as directory:
     home = Path(directory)
     # Exercise the launcher with an isolated home. Only the test opts out of daemon reuse.
-    entry = Path(__file__).resolve().with_name("codex-voice")
-    binary = home / ".local/share/codex-voice/current/bin/codex"
+    entry = Path(__file__).resolve().with_name("codex-plus")
+    binary = home / ".local/share/codex-plus/current/bin/codex"
     binary.parent.mkdir(parents=True)
     binary.symlink_to(cli)
     config = home / ".codex"
@@ -75,6 +75,7 @@ print(json.dumps({"done":True}))
         time.sleep(0.25)  # Let the terminal resume input after the editor exits.
 
     try:
+        wait_for("Codex Plus")
         wait_for("Ask Codex")
         time.sleep(1)
         terminal.send("seed")

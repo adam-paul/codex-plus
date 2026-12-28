@@ -1,9 +1,9 @@
 #!/bin/bash
-# codex-voice github release launcher
+# codex-plus github release launcher
 set -euo pipefail
-root="$HOME/.local/share/codex-voice"
-releases=https://github.com/adam-paul/codex-voice/releases
-pattern='^voice-v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$'
+root="$HOME/.local/share/codex-plus"
+releases=https://github.com/adam-paul/codex-plus/releases
+pattern='^codex-plus-v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$'
 
 lookup() {
     local url
@@ -26,7 +26,7 @@ upgrade() (
 )
 
 interactive_launch() {
-    [[ -t 0 && -t 1 && -t 2 && ${CODEX_VOICE_UPDATE_CHECK:-1} != 0 ]] || return 1
+    [[ -t 0 && -t 1 && -t 2 && ${CODEX_PLUS_UPDATE_CHECK:-1} != 0 ]] || return 1
     # Only known TUI entrypoints. Never inspect prompt contents or consume piped input.
     case "${1:-}" in
         ""|resume|fork|"-"*) ;;
@@ -40,9 +40,9 @@ interactive_launch() {
 }
 
 if [[ ${1:-} == update ]]; then
-    [[ $# == 1 || ( $# == 2 && $2 == --check ) ]] || { echo 'Usage: codex-voice update [--check]' >&2; exit 2; }
+    [[ $# == 1 || ( $# == 2 && $2 == --check ) ]] || { echo 'Usage: codex-plus update [--check]' >&2; exit 2; }
     installed=$(cat "$root/current/VERSION")
-    lookup 15 || { echo 'Could not check Codex Voice releases.' >&2; exit 1; }
+    lookup 15 || { echo 'Could not check Codex Plus releases.' >&2; exit 1; }
     echo "Installed $installed · latest $latest"
     if [[ ${2:-} != --check ]] && newer; then upgrade; fi
     exit 0
@@ -55,11 +55,20 @@ if interactive_launch "$@"; then
         touch "$stamp" 2>/dev/null || true
         installed=$(cat "$root/current/VERSION")
         if newer; then
-            printf 'Codex Voice %s available (installed %s). Update now? [y/N] ' "$latest" "$installed" >&2
+            printf 'Codex Plus %s available (installed %s). Update now? [y/N] ' "$latest" "$installed" >&2
             if read -r answer && [[ $answer =~ ^[Yy]([Ee][Ss])?$ ]]; then
                 upgrade || echo 'Update failed. Continuing with the installed build.' >&2
             fi
         fi
     fi
 fi
+if [ "$#" = 1 ] && { [ "$1" = --version ] || [ "$1" = -V ]; }; then
+    version=$("$root/current/bin/codex" --version) || exit $?
+    case "$version" in
+        "codex-cli "*) version="codex-plus ${version#codex-cli }" ;;
+    esac
+    printf '%s\n' "$version"
+    exit 0
+fi
+export CODEX_PLUS_LAUNCHER=1
 exec "$root/current/bin/codex" "$@"

@@ -40,11 +40,20 @@ pub(crate) fn with_border_with_inner_width(
     out
 }
 
+// The fork launchers opt in. Stock clients sharing the daemon keep their own title.
+fn product_name() -> &'static str {
+    if std::env::var_os("CODEX_PLUS_LAUNCHER").is_some() {
+        "Codex Plus"
+    } else {
+        "OpenAI Codex"
+    }
+}
+
 /// Brand title shared by the session header and the status card; each owns its own indentation.
 pub(crate) fn codex_title(version: &str) -> Vec<Span<'static>> {
     vec![
         ">_ ".fg(accent_color()),
-        "OpenAI Codex".bold(),
+        product_name().bold(),
         format!(" (v{version})").dim(),
     ]
 }
@@ -406,7 +415,7 @@ impl HistoryCell for SessionHeaderHistoryCell {
 
     fn raw_lines(&self) -> Vec<Line<'static>> {
         let mut lines = vec![
-            Line::from(format!("OpenAI Codex (v{})", self.version)),
+            Line::from(format!("{} (v{})", product_name(), self.version)),
             Line::from(format!(
                 "model: {}{}",
                 self.model,

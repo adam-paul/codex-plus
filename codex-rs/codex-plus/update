@@ -16,7 +16,7 @@ from typing import NamedTuple
 
 HOME = Path.home()
 ROOT = Path(__file__).resolve().parents[2]
-DEST = HOME / ".local/share/codex-voice"
+DEST = HOME / ".local/share/codex-plus"
 CACHE = ROOT / "codex-rs/target"
 NODE = HOME / ".local/share/fnm/aliases/default"
 MANAGED = HOME / ".codex/packages/app-server-daemon/current"
@@ -82,9 +82,9 @@ def latest():
 
 
 def clean(head):
-    if (git("branch", "--show-current") != "local-dictation" or
+    if (git("branch", "--show-current") != "codex-plus" or
             git("rev-parse", "HEAD") != head or git("status", "--porcelain")):
-        raise RuntimeError("The local-dictation branch must be checked out, clean and unchanged")
+        raise RuntimeError("The codex-plus branch must be checked out, clean and unchanged")
 
 
 def fetch_tag(target, timeout=300, **kwargs):
@@ -141,7 +141,7 @@ def preview_patch(source, target, head):
         count = len(set(touched.splitlines()).intersection(upstream.splitlines()))
         if count:
             note += f" Upstream also changed {count} patched file{'s' if count != 1 else ''}."
-        return Preview(f"Voice and desktop link patches apply.{note} Installation requires a build and tests.")
+        return Preview(f"Dictation and desktop link patches apply.{note} Installation requires a build and tests.")
 
 
 def check_history():
@@ -358,7 +358,7 @@ def normalize_lock(tree, new):
 
 def build(tree, pkg, v, release, *, build_exec_server=False):
     rs = tree / "codex-rs"
-    helper = rs / "local-dictation/build"
+    helper = rs / "codex-plus/build"
     meta = manifest(pkg)
     if meta["layoutVersion"] != 1 or meta["version"] != v or meta["entrypoint"] != "bin/codex":
         raise RuntimeError("Unexpected stock package layout")
@@ -393,7 +393,7 @@ def build(tree, pkg, v, release, *, build_exec_server=False):
     binary = release / "bin/codex"
     if run(binary, "--version", capture=True) != f"codex-cli {v}":
         raise RuntimeError("Built version mismatch")
-    run("/usr/bin/python3", rs / "local-dictation/check.py", cwd=rs,
+    run("/usr/bin/python3", rs / "codex-plus/check.py", cwd=rs,
         env=dict(os.environ, TEST_CODEX=str(binary)), timeout=100)
     run("git", "diff", "--exit-code", "--quiet", cwd=tree)
 
@@ -421,7 +421,7 @@ def publish(old, new, pkg, merge=False):
     clean(head)
     releases = DEST / "releases"
     releases.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="codex-voice-", dir=ROOT.parent) as temp:
+    with tempfile.TemporaryDirectory(prefix="codex-plus-", dir=ROOT.parent) as temp:
         tree = Path(temp) / "source"
         try:
             candidate = prepare(tree, old, new, head, merge)
@@ -431,7 +431,7 @@ def publish(old, new, pkg, merge=False):
                 clean(head)
                 if old != new:
                     commit = git("commit-tree", candidate, "-p", head, "-p", git("rev-parse", f"rust-v{new}^{{commit}}"),
-                                 "-m", f"Apply local dictation to Codex {new}")
+                                 "-m", f"Apply Codex Plus to Codex {new}")
                     run("git", "merge", "--ff-only", commit)
                 release = releases / f"{new}-{candidate[:12]}-{time.time_ns()}"
                 bundle.rename(release)
@@ -439,7 +439,7 @@ def publish(old, new, pkg, merge=False):
         finally:
             if (tree / ".git").exists():
                 run("git", "worktree", "remove", "--force", tree)
-    print(f"Activated Codex {new} with local dictation for new launches.")
+    print(f"Activated Codex Plus {new} for new launches.")
 
 
 def offer(current, new, preview):
@@ -449,7 +449,7 @@ def offer(current, new, preview):
     else:
         choices = ("  1. Update now (about 5 minutes)\n"
                    "  2. Build in the background and continue\n")
-    print(f"\nCodex {new} is installed. Your voice build is {current}.\n"
+    print(f"\nCodex {new} is installed. Your Codex Plus build is {current}.\n"
           f"  {preview.message}\n{choices}"
           "  3. Skip for now", file=sys.stderr)
     while True:
@@ -477,19 +477,19 @@ def offer(current, new, preview):
     os.chdir(DEST)
     os.nice(15)
     os.environ["CARGO_BUILD_JOBS"] = "8"
-    print(f"Building Codex {new} with local dictation", flush=True)
+    print(f"Building Codex Plus {new}", flush=True)
     return True
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="codex update", description="Update the default fnm Codex package and build the local dictation edition.")
+    parser = argparse.ArgumentParser(prog="codex update", description="Update the default fnm Codex package and build Codex Plus.")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--launch", action="store_true", help=argparse.SUPPRESS)
     mode.add_argument("--check", action="store_true", help="Show versions and last failure without installing")
     mode.add_argument("--check-history", action="store_true", help="Replay the patch on two older cached releases offline")
     mode.add_argument("--sync", action="store_true", help="Follow newer installed stable packages only")
     mode.add_argument("--rebuild", action="store_true", help="Rebuild the current committed version locally")
-    mode.add_argument("--rollback", action="store_true", help="Switch to the previous voice build")
+    mode.add_argument("--rollback", action="store_true", help="Switch to the previous Codex Plus build")
     parser.add_argument("--merge", action="store_true", help="Use Codex to resolve TUI conflicts automatically before building")
     args = parser.parse_args()
     if args.check_history:
@@ -501,20 +501,20 @@ def main():
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         if not args.launch:
-            print("Another voice update is running.")
+            print("Another Codex Plus update is running.")
         return
     if args.rollback:
         previous = (DEST / "previous").resolve(strict=True)
         run(previous / "bin/codex", "--version")
         switch(previous)
-        print("Switched to the previous voice build.")
+        print("Switched to the previous Codex Plus build.")
         return
     current = manifest(active())["version"]
     installed = packages()
     new = max(installed, key=version)
     if args.launch:
         if FAILED.exists():
-            print("Last voice update failed. Run codex update --check for details.", file=sys.stderr)
+            print("Last Codex Plus update failed. Run codex update --check for details.", file=sys.stderr)
         if version(new) <= version(current):
             return
         preview = preflight(new)
@@ -522,7 +522,7 @@ def main():
             return
         args.merge = preview.conflicts
     old = workspace(ROOT)
-    print(f"Voice {current} · newest installed stock {new} · fork source {old}", flush=True)
+    print(f"Codex Plus {current} · newest installed stock {new} · fork source {old}", flush=True)
     if args.check:
         if FAILED.exists():
             print(FAILED.read_text())
@@ -550,7 +550,7 @@ def main():
     if args.rebuild or version(new) > version(current) or old != current:
         publish(old, new, installed[new], merge=args.merge)
     else:
-        print("Voice is up to date with installed packages.")
+        print("Codex Plus is up to date with installed packages.")
     FAILED.unlink(missing_ok=True)
 
 
@@ -558,7 +558,7 @@ def run_cli():
     try:
         main()
     except UpdateSkipped:
-        print("Skipped update. Keeping the installed voice build.", file=sys.stderr)
+        print("Skipped update. Keeping the installed Codex Plus build.", file=sys.stderr)
     except KeyboardInterrupt:
         sys.exit(130)
     except (subprocess.SubprocessError, OSError, ValueError, KeyError, RuntimeError) as exc:

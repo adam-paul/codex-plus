@@ -1,4 +1,4 @@
-name: Codex Voice
+name: Codex Plus
 on:
   schedule:
     - cron: '23 */6 * * *'
@@ -12,12 +12,12 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: voice-release
+  group: codex-plus-release
   cancel-in-progress: false
 
 jobs:
   prepare:
-    if: github.repository == 'adam-paul/codex-voice' && github.ref == 'refs/heads/local-dictation'
+    if: github.repository == 'adam-paul/codex-plus' && github.ref == 'refs/heads/codex-plus'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -30,14 +30,14 @@ jobs:
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - id: sync
-        name: Stage the Voice patch against the stable OpenAI tag
+        name: Stage the Codex Plus patch against the stable OpenAI tag
         env:
           GH_TOKEN: ${{ github.token }}
           REBUILD: ${{ inputs.rebuild }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          python3 codex-rs/local-dictation/portable/sync.py </dev/null
+          python3 codex-rs/codex-plus/portable/sync.py </dev/null
 
   build:
     needs: prepare
@@ -63,24 +63,24 @@ jobs:
           fi
           sudo apt-get update -q
           sudo apt-get install -y --no-install-recommends libcap-dev libasound2-dev libssl-dev pkg-config python3-pexpect
-          git config --global user.name 'Voice Test'
+          git config --global user.name 'Codex Plus Test'
           git config --global user.email 'test@example.invalid'
           df -h .
       - name: Exercise updater and launcher behavior offline
-        working-directory: codex-rs/local-dictation
+        working-directory: codex-rs/codex-plus
         run: |
           /usr/bin/python3 check_update.py
           /usr/bin/python3 check_launch.py
           /usr/bin/python3 portable/check_portable.py
       - name: Build both binaries, run Rust and terminal tests, and package the installer
-        run: /usr/bin/python3 codex-rs/local-dictation/portable/package.py
+        run: /usr/bin/python3 codex-rs/codex-plus/portable/package.py
       - name: Verify release files
-        working-directory: dist-voice
+        working-directory: dist-codex-plus
         run: sha256sum --check SHA256SUMS
       - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
-          name: voice-linux
-          path: dist-voice/
+          name: codex-plus-linux
+          path: dist-codex-plus/
           if-no-files-found: error
           compression-level: 0
           retention-days: 3
@@ -103,14 +103,14 @@ jobs:
         run: |
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           echo "Inspect $url and resolve $BRANCH before merging." >> "$GITHUB_STEP_SUMMARY"
-          existing=$(gh api "repos/$GITHUB_REPOSITORY/pulls?head=$GITHUB_REPOSITORY_OWNER:$BRANCH&base=local-dictation" --jq length)
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/pulls?head=$GITHUB_REPOSITORY_OWNER:$BRANCH&base=codex-plus" --jq length)
           if [[ "$existing" == 0 ]]; then
             gh api --method POST "repos/$GITHUB_REPOSITORY/pulls" \
-              -f head="$BRANCH" -f base=local-dictation -F draft=true \
-              -f title="Review blocked Codex Voice update $TAG" \
+              -f head="$BRANCH" -f base=codex-plus -F draft=true \
+              -f title="Review blocked Codex Plus update $TAG" \
               -f body="Inspect [the failed integration]($url). Resolve all conflicts, review the patch and run the tests before merging. No release was published." --jq .html_url
           fi
-          echo "::error::Voice integration blocked on $BRANCH. No release was published."
+          echo "::error::Codex Plus integration blocked on $BRANCH. No release was published."
           exit 1
 
   publish:
@@ -127,14 +127,14 @@ jobs:
     steps:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: voice-linux
+          name: codex-plus-linux
       - name: Fast-forward the tested source and publish the verified assets
         run: |
-          [[ "$TAG" =~ ^voice-v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]
+          [[ "$TAG" =~ ^codex-plus-v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]
           [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]
           sha256sum --check --strict SHA256SUMS
-          base="repos/$GH_REPO/git/refs/heads/local-dictation"
-          current=$(gh api "repos/$GH_REPO/git/ref/heads/local-dictation" --jq .object.sha)
+          base="repos/$GH_REPO/git/refs/heads/codex-plus"
+          current=$(gh api "repos/$GH_REPO/git/ref/heads/codex-plus" --jq .object.sha)
           [[ "$current" == "$GITHUB_SHA" || "$current" == "$SHA" ]] || { echo 'Base moved. Recheck the new source.'; exit 1; }
           if [[ "$current" != "$SHA" ]]; then
             [[ "$(gh api "repos/$GH_REPO/git/ref/heads/$BRANCH" --jq .object.sha)" == "$SHA" ]]
@@ -142,11 +142,11 @@ jobs:
           fi
           if [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || true)" == true ]]; then
             [[ "$(gh release view "$TAG" --json targetCommitish --jq .targetCommitish)" == "$SHA" ]]
-            gh release upload "$TAG" --clobber install.sh codex-voice-linux-x86_64.tar.gz SHA256SUMS
+            gh release upload "$TAG" --clobber install.sh codex-plus-linux-x86_64.tar.gz SHA256SUMS
           else
-            gh release create "$TAG" --draft --target "$SHA" --title "Codex Voice $TAG" \
-              --notes "Linux x86-64 with local dictation and desktop document links. Run \`codex-voice update\` to upgrade. [Installation guide]($GITHUB_SERVER_URL/$GH_REPO/blob/$SHA/.github/README.md)." \
-              install.sh codex-voice-linux-x86_64.tar.gz SHA256SUMS
+            gh release create "$TAG" --draft --target "$SHA" --title "Codex Plus ${TAG#codex-plus-v}" \
+              --notes "Linux x86-64 with local dictation and desktop document links. Run \`codex-plus update\` to upgrade. For the first upgrade from Codex Voice, run the new installer once. [Installation guide]($GITHUB_SERVER_URL/$GH_REPO/blob/$SHA/.github/README.md)." \
+              install.sh codex-plus-linux-x86_64.tar.gz SHA256SUMS
           fi
           gh release edit "$TAG" --draft=false --latest
           if [[ -n "$BRANCH" && "$(gh api "repos/$GH_REPO/git/ref/heads/$BRANCH" --jq .object.sha)" == "$SHA" ]]; then
