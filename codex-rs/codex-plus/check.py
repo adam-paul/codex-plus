@@ -78,8 +78,10 @@ print(json.dumps({"done":True}))
         wait_for("Codex Plus")
         wait_for("Ask Codex")
         time.sleep(1)
-        terminal.send("seed")
-        wait_for("seed")
+        # The renderer can flush between keystrokes, splitting text across ANSI frames.
+        for key in "seed":
+            terminal.send(key)
+            wait_for(key)
         f5, f6, release = "\x1b[15~", "\x1b[17~", "\x1b[17;1:3~"
         terminal.send(f5)
         wait_for("Temporary preview")
