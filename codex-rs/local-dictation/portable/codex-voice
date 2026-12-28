@@ -3,22 +3,63 @@
 set -euo pipefail
 root="$HOME/.local/share/codex-voice"
 releases=https://github.com/adam-paul/codex-voice/releases
-if [[ ${1:-} != update ]]; then
-    exec "$root/current/bin/codex" "$@"
+pattern='^voice-v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$'
+
+lookup() {
+    local url
+    url=$(curl -fsSL --proto '=https' --max-time "$1" -o /dev/null -w '%{url_effective}' "$releases/latest") || return 1
+    latest=${url##*/}
+    [[ "$url" == "$releases/tag/$latest" && "$latest" =~ $pattern ]]
+}
+
+newer() {
+    [[ "$installed" =~ $pattern && "$installed" != "$latest" ]] &&
+        [[ $(printf '%s\n' "$installed" "$latest" | sort -V | tail -1) == "$latest" ]]
+}
+
+upgrade() (
+    set -e
+    file=$(mktemp) || exit 1
+    trap 'rm -f -- "$file"' EXIT
+    curl -fsSL --proto '=https' --max-time 30 -o "$file" "$releases/download/$latest/install.sh" || exit 1
+    bash "$file"
+)
+
+interactive_launch() {
+    [[ -t 0 && -t 1 && -t 2 && ${CODEX_VOICE_UPDATE_CHECK:-1} != 0 ]] || return 1
+    # Only known TUI entrypoints. Never inspect prompt contents or consume piped input.
+    case "${1:-}" in
+        ""|resume|fork|"-"*) ;;
+        *) return 1 ;;
+    esac
+    for arg do
+        case "$arg" in
+            -h|--help|-v|-V|--version|--json|--print|exec|e|review|login|logout|mcp|plugin|app-server|remote-control|completion|update|doctor|sandbox|debug|queue|archive|delete|migrate-rollouts|migrate-nfs-db|unarchive|exec-server|features|help) return 1 ;;
+        esac
+    done
+}
+
+if [[ ${1:-} == update ]]; then
+    [[ $# == 1 || ( $# == 2 && $2 == --check ) ]] || { echo 'Usage: codex-voice update [--check]' >&2; exit 2; }
+    installed=$(cat "$root/current/VERSION")
+    lookup 15 || { echo 'Could not check Codex Voice releases.' >&2; exit 1; }
+    echo "Installed $installed · latest $latest"
+    if [[ ${2:-} != --check ]] && newer; then upgrade; fi
+    exit 0
 fi
-case "${2:-}" in
-    --check)
-        printf 'Installed %s\n' "$(cat "$root/current/VERSION")"
-        curl -fsSL --proto '=https' -o /dev/null -w 'Latest %{url_effective}\n' "$releases/latest"
-        ;;
-    "")
-        file=$(mktemp)
-        trap 'rm -f -- "$file"' EXIT
-        curl -fsSL --proto '=https' "$releases/latest/download/install.sh" -o "$file"
-        bash "$file"
-        ;;
-    *)
-        echo "Usage: codex-voice update [--check]" >&2
-        exit 2
-        ;;
-esac
+
+if interactive_launch "$@"; then
+    stamp="$root/last-release-check"
+    checked=$(stat -c %Y "$stamp" 2>/dev/null || echo 0)
+    if (( EPOCHSECONDS - checked >= 21600 )) && lookup 2 2>/dev/null; then
+        touch "$stamp" 2>/dev/null || true
+        installed=$(cat "$root/current/VERSION")
+        if newer; then
+            printf 'Codex Voice %s available (installed %s). Update now? [y/N] ' "$latest" "$installed" >&2
+            if read -r answer && [[ $answer =~ ^[Yy]([Ee][Ss])?$ ]]; then
+                upgrade || echo 'Update failed. Continuing with the installed build.' >&2
+            fi
+        fi
+    fi
+fi
+exec "$root/current/bin/codex" "$@"

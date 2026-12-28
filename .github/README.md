@@ -33,8 +33,17 @@ Speech recognition runs locally on the CPU. Sending a prompt has the usual Codex
 ~/.local/bin/codex-voice update
 ```
 
+On interactive startup the launcher checks GitHub at most once every six hours after a successful lookup. Press **y** to install or **Enter** to keep your current build. Offline checks time out after two seconds. Piped commands and utility calls skip the prompt. Set `CODEX_VOICE_UPDATE_CHECK=0` to disable startup checks. If you installed `voice-v0.179.0-1`, run `codex-voice update` once to get the new launcher.
+
 The release launcher follows [this fork’s published releases](https://github.com/adam-paul/codex-voice/releases). It never triggers a local Rust build or a model-assisted merge. Re-running the installer also works. It will stop if another launcher or the source installation already occupies the target paths.
 
 ## Source
 
 The default branch is `local-dictation`. See the [development guide](../codex-rs/local-dictation/README.md) for the source updater, integration points and checks. The [upstream README](../README.md) covers the original CLI. The upstream [license](../LICENSE) and [notices](../NOTICE) apply.
+
+
+## Release automation
+
+[Codex Voice](https://github.com/adam-paul/codex-voice/actions/workflows/voice.yml) checks the stable npm channel every six hours. A maintainer can run it manually on `local-dictation` and select **rebuild** for a new revision of an existing stable version. Only the Voice workflow runs on this fork. Upstream workflow definitions are preserved under `.github/upstream-workflows`.
+
+The workflow stages a patch on a temporary branch, builds on Ubuntu 24.04 without write permissions, tests the TUI and launchers, then publishes the tested source, Linux archive, pinned installer and checksums. It never calls a model. When a conflict or failed build blocks an upgrade, review the draft pull request and run logs. Fix and test the candidate before merging. The next check can publish the merged source. To retry an unchanged candidate after a transient failure, rerun manually. See the [maintenance guide](../codex-rs/local-dictation/README.md#building-the-linux-release).

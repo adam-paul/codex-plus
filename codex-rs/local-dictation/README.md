@@ -51,6 +51,20 @@ If a conflict falls outside the TUI Rust files, the automatic merge fails, or th
 
 ## Building the Linux release
 
-The release uses the same locked Cargo workspace. From `codex-rs`, run `local-dictation/build build --locked --bin codex --bin codex-exec-server` with a dedicated Cargo target directory and `RUSTFLAGS="--remap-path-prefix=$HOME=/build"`. Use an isolated Cargo home with a neutral path since some dependencies embed their source paths directly. Strip both binaries into `bin/`. Include `LICENSE`, `NOTICE`, the GNU package manifest, a `VERSION` file with the release tag and the files `portable/codex-voice` and `portable/requirements.txt` at the root of the archive. Verify that no personal paths or settings are present.
+The public workflow starts from the default branch. `portable/sync.py` compares the stable npm version with the latest Voice release. It replays the fork delta between the current OpenAI tag and the branch onto the new OpenAI tag. It uses the same Rust module resolver and lockfile normalization as the development updater. Public commits record the upstream SHA as a trailer and keep the fork's workflow separate. The developer checkout and its two-parent history stay independent.
 
-The installer pins the SHA-256 of the archive and matching official Linux npm package. Update those pins, the tag and the version in `portable/install.sh` for each release. Publish the archive and installer on the same release. Test in a fresh home with no existing Codex profile. Use `TEST_CODEX=/absolute/path/to/installed/bin/codex /usr/bin/python3 local-dictation/check.py` for the offline terminal checks.
+The staging branch is `voice-sync/voice-vX.Y.Z-N`. Unresolved conflicts are committed for review only. Scheduled runs leave existing staging branches alone. If automatic PR creation is disabled, open a draft from the branch into this fork's `local-dictation` branch. Review the failing run, resolve markers, and verify with the commands below. To discard a stale attempt, close the PR and remove its staging branch after preserving any fixes. The next scheduled run will retry. If publication fails after the source advanced, rerun the publish job or dispatch again. A draft is reused only for the same commit.
+
+On Ubuntu 24.04 with the Rust toolchain from `codex-rs/rust-toolchain.toml`, Node, Python 3.12, pexpect and the system dependencies listed in the workflow, run from a **disposable checkout** at the intended release version. Replace the sample tag as needed.
+
+```bash
+cd codex-rs/local-dictation
+/usr/bin/python3 check_update.py
+/usr/bin/python3 check_launch.py
+/usr/bin/python3 portable/check_portable.py
+TAG=voice-v0.180.0-1 CARGO_INCREMENTAL=0 RUSTFLAGS="--remap-path-prefix=$(git rev-parse --show-toplevel)=/build" /usr/bin/python3 portable/package.py
+cd ../../dist-voice
+sha256sum --check SHA256SUMS
+```
+
+The packaging step verifies the Linux npm archive against registry integrity metadata and runs Rust and offline terminal tests. It writes a release-specific installer with the version, tag and both SHA-256 pins under `dist-voice/`. Distribute the generated installer with the archive and checksums. The checked-in installer is a template with the original release pins.

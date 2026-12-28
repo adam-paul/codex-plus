@@ -309,6 +309,27 @@ def prepare(tree, old, new, head, merge=False):
     run("git", "worktree", "add", "--detach", tree, target)
     if workspace(tree) != new:
         raise RuntimeError("Release tag and workspace version disagree")
+    remaining = apply_patch(tree, patch)
+    if remaining:
+        if not merge and sys.stdin.isatty() and sys.stderr.isatty():
+            print("Merge conflicts with Codex automatically, then build and test? [y/N] ",
+                  file=sys.stderr, end="", flush=True)
+            merge = sys.stdin.readline().strip().lower() in ("y", "yes")
+            if not merge:
+                raise UpdateSkipped
+        if not merge:
+            raise RuntimeError(f"Patch conflicts in {', '.join(remaining)}. "
+                               "Use codex update --sync --merge to resolve with Codex.")
+        merge_conflicts(tree, remaining)
+    normalize_lock(tree, new)
+    run("git", "diff", "--cached", "--check", cwd=tree)
+    candidate = git("write-tree", cwd=tree)
+    if old == new and candidate != git("rev-parse", "HEAD^{tree}"):
+        raise RuntimeError("Replaying the current patch did not reproduce the committed source")
+    return candidate
+
+
+def apply_patch(tree, patch):
     try:
         run("git", "-c", "merge.conflictStyle=diff3", "apply", "--3way", "--index", "-",
             data=patch, cwd=tree)
@@ -321,17 +342,11 @@ def prepare(tree, old, new, head, merge=False):
         if resolved:
             print("Merged independent Rust module declarations in " + ", ".join(resolved))
             run("git", "add", "--", *resolved, cwd=tree)
-        if remaining and not merge and sys.stdin.isatty() and sys.stderr.isatty():
-            print("Merge conflicts with Codex automatically, then build and test? [y/N] ",
-                  file=sys.stderr, end="", flush=True)
-            merge = sys.stdin.readline().strip().lower() in ("y", "yes")
-            if not merge:
-                raise UpdateSkipped
-        if remaining and not merge:
-            raise RuntimeError(f"Patch conflicts in {', '.join(remaining)}. "
-                               "Use codex update --sync --merge to resolve with Codex.") from error
-        if remaining:
-            merge_conflicts(tree, remaining)
+        return remaining
+    return []
+
+
+def normalize_lock(tree, new):
     lock = tree / "codex-rs/Cargo.lock"
     parts = lock.read_text().split("[[package]]")
     for i in range(1, len(parts)):
@@ -339,21 +354,16 @@ def prepare(tree, old, new, head, merge=False):
             parts[i] = parts[i].replace('\nversion = "0.0.0"', f'\nversion = "{new}"', 1)
     lock.write_text("[[package]]".join(parts))
     run("git", "add", "codex-rs/Cargo.lock", cwd=tree)
-    run("git", "diff", "--cached", "--check", cwd=tree)
-    candidate = git("write-tree", cwd=tree)
-    if old == new and candidate != git("rev-parse", "HEAD^{tree}"):
-        raise RuntimeError("Replaying the current patch did not reproduce the committed source")
-    return candidate
 
 
-def build(tree, pkg, v, release):
+def build(tree, pkg, v, release, *, build_exec_server=False):
     rs = tree / "codex-rs"
     helper = rs / "local-dictation/build"
     meta = manifest(pkg)
     if meta["layoutVersion"] != 1 or meta["version"] != v or meta["entrypoint"] != "bin/codex":
         raise RuntimeError("Unexpected stock package layout")
     bins = ["--bin", "codex"]
-    if not (pkg / "bin/codex-exec-server").is_file():
+    if build_exec_server or not (pkg / "bin/codex-exec-server").is_file():
         bins += ["--bin", "codex-exec-server"]
     run(helper, "build", "--locked", *bins, cwd=rs)
     log = DEST / "tests.log"
